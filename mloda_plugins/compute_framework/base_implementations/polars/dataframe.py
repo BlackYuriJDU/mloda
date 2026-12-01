@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from datetime import UTC
 from typing import Any
+from mloda_plugins.compute_framework.base_implementations.polars import polars_type_semantics
 from mloda.core.abstract_plugins.components.data_types import DataType
 from mloda.core.abstract_plugins.hook_context import OutputSchema
 from mloda.provider import BaseMergeEngine
@@ -70,6 +71,7 @@ _POLARS_DATETIME_EXACT = {"ms": DataType.TIMESTAMP_MILLIS, "us": DataType.TIMEST
 
 class PolarsDataFrame(ComputeFramework):
     INSTALL_HINT = 'pip install "mloda[polars]"'
+    column_classifier = polars_type_semantics.column_semantics
 
     @staticmethod
     def is_available() -> bool:

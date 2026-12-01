@@ -4,13 +4,14 @@ Tests for PandasMergeEngine.merge_asof (point-in-time / as-of join).
 Consumes the shared AsofMergeEngineSuite.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
 
 from mloda._testing.compute_framework.merge_suite import AsofMergeEngineSuite, _norm, make_merge_link
 from mloda._testing.framework_adapter import FrameworkAdapter, PandasAdapter
+from mloda.core.abstract_plugins.components.contract.comparison_contract import TimeValueError
 from mloda.provider import Cause
 from mloda.provider import FeatureGroup
 from mloda.user import FeatureName
@@ -48,21 +49,22 @@ class TestPandasAsofMergeEngine(AsofMergeEngineSuite):
     switched_off = {
         "test_timedelta_tolerance_date": Cause.NOT_IMPLEMENTED,
         "test_timedelta_max_date": Cause.NOT_IMPLEMENTED,
-        "test_date_vs_timestamp_raises": Cause.NOT_IMPLEMENTED,
-        "test_number_tolerance_on_date_raises": Cause.NOT_IMPLEMENTED,
     }
 
-    @pytest.mark.skip(reason="A date column is object dtype in pandas, which is not an ordered as-of time column")
-    def test_number_tolerance_on_date_raises(self, *args: Any, **kwargs: Any) -> None: ...
-
-    @pytest.mark.skip(reason="A date column is object dtype in pandas, which is not an ordered as-of time column")
+    @pytest.mark.skip(reason="pandas cannot join on an object column")
     def test_timedelta_tolerance_date(self, adapter: FrameworkAdapter, merge_engine: Any) -> None: ...
 
-    @pytest.mark.skip(reason="A date column is object dtype in pandas, which is not an ordered as-of time column")
+    @pytest.mark.skip(reason="pandas cannot join on an object column")
     def test_timedelta_max_date(self, adapter: FrameworkAdapter, merge_engine: Any) -> None: ...
 
-    @pytest.mark.skip(reason="A date column is object dtype in pandas, which is not an ordered as-of time column")
-    def test_date_vs_timestamp_raises(self, *args: Any, **kwargs: Any) -> None: ...
+    def test_object_date_time_column_is_refused_naming_the_column(self) -> None:
+        left = pd.DataFrame({"k": [1], "t": [date(2025, 6, 1)], "lv": [1]})
+        right = pd.DataFrame({"k": [1], "t": [date(2025, 5, 30)], "rv": [7]})
+
+        engine = PandasMergeEngine()
+        cfg = AsOfJoinConfig(left_time_column="t", right_time_column="t")
+        with pytest.raises(TimeValueError, match=r"'t'.*object column"):
+            engine.merge(left, right, make_merge_link(JoinType.ASOF, Index(("k",)), Index(("k",)), cfg))
 
     def test_boolean_time_column_raises_value_error(self) -> None:
         """A boolean time column is not orderable for an as-of join. pandas would otherwise pass

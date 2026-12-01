@@ -345,6 +345,22 @@ class TestForecastingFeatureGroup:
         # Check that the result contains the forecast feature
         assert feature_name in result_df2.columns
 
+    def test_calculate_feature_object_date_reference_column(self) -> None:
+        """An object column of python dates is a DATE reference column and gives the timestamp column's result."""
+        feature_name = "sales__linear_forecast_7day"
+        feature_set = FeatureSet()
+        feature_set.add(Feature(feature_name, self.options))
+        expected = PandasForecasting.calculate(ForecastingFeatureGroup, self.df.copy(), feature_set, None)
+
+        dated = self.df.copy()
+        dated["time_filter"] = pd.Series([ts.date() for ts in self.df["time_filter"]], dtype=object)
+        feature_set2 = FeatureSet()
+        feature_set2.add(Feature(feature_name, self.options))
+        result = PandasForecasting.calculate(ForecastingFeatureGroup, dated, feature_set2, None)
+
+        assert len(result) == len(expected)
+        assert result[feature_name].to_numpy() == pytest.approx(expected[feature_name].to_numpy())
+
     def test_calculate_feature_populates_forecast_values(self) -> None:
         """Forecast values must survive: N+horizon rows, no NaN, historical actuals preserved."""
         feature_name = "sales__linear_forecast_7day"

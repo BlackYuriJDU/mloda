@@ -1,6 +1,6 @@
 from typing import Any
 
-from mloda.core.abstract_plugins.components.contract.comparison_contract import ColumnSemantics
+from mloda.core.abstract_plugins.components.contract.comparison_contract import TimeValueError
 from mloda.core.abstract_plugins.components.link import AsOfJoinConfig
 from mloda.user import Index
 from mloda.user import JoinType
@@ -14,7 +14,7 @@ except ImportError:
 
 
 class PandasMergeEngine(BaseMergeEngine):
-    provides_column_semantics = True
+    column_classifier = pandas_type_semantics.column_semantics
 
     def check_import(self) -> None:
         if pd is None:
@@ -50,6 +50,12 @@ class PandasMergeEngine(BaseMergeEngine):
         by_left = list(left_index.index)
         by_right = list(right_index.index)
         lt, rt = asof_config.left_time_column, asof_config.right_time_column
+        for data, column in ((left_data, lt), (right_data, rt)):
+            if data[column].dtype == object:
+                raise TimeValueError(
+                    f"As-of time column '{column}' is an object column; pandas cannot join on an object column; "
+                    f"cast it to datetime or a number before joining."
+                )
         left_sorted = left_data.sort_values(lt)
         right_sorted = right_data.sort_values(rt)
         kwargs: dict[str, Any] = {
@@ -70,9 +76,6 @@ class PandasMergeEngine(BaseMergeEngine):
 
     def get_column_names(self, data: Any) -> list[str] | None:
         return [str(c) for c in data.columns]
-
-    def _column_semantics(self, data: Any, column: str) -> ColumnSemantics:
-        return pandas_type_semantics.column_semantics(data, column)
 
     def _coerce_asof_time_column(self, data: Any, column: str) -> Any:
         return data.assign(**{column: pd.to_datetime(data[column], format="ISO8601")})
